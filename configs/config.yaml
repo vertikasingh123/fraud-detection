@@ -1,0 +1,72 @@
+# Central config for the whole pipeline. Override the path with FRAUD_CONFIG=...
+
+seed: 42
+
+data:
+  # "synthetic" generates realistic transactions (no download needed)
+  # "kaggle" uses the Kaggle "Credit Card Transactions Fraud Detection" dataset
+  #   (fraudTrain.csv + fraudTest.csv) -> see data/README.md
+  source: kaggle
+  synthetic_path: data/raw/synthetic_transactions.csv
+  kaggle_paths:
+    - data/raw/fraudTrain.csv
+    - data/raw/fraudTest.csv
+  replay_path: data/processed/replay_transactions.csv
+
+synthetic:
+  n_users: 1500
+  n_days: 90
+  start_date: "2025-01-01"
+  avg_txn_per_day: 1.5
+  fraud_user_rate: 0.08
+
+split:
+  # Time-based split: train = oldest, test = newest. Never random for fraud.
+  val_frac: 0.15
+  test_frac: 0.15
+
+features:
+  # Rolling windows (seconds) for per-user velocity features
+  windows:
+    1h: 3600
+    24h: 86400
+    7d: 604800
+
+model:
+  baseline:
+    C: 1.0
+    max_iter: 2000
+  lightgbm:
+    n_estimators: 3000
+    learning_rate: 0.05
+    num_leaves: 31
+    min_child_samples: 30
+    subsample: 0.8
+    subsample_freq: 1
+    colsample_bytree: 0.8
+    reg_lambda: 1.0
+    scale_pos_weight: auto   # auto = sqrt(neg/pos)
+    early_stopping_rounds: 100
+
+threshold:
+  # Business cost model used to pick the decision threshold on validation data:
+  #   cost = (amount of fraud we missed) + review_cost * (number of flagged txns)
+  review_cost: 5.0
+
+mlflow:
+  enabled: true
+  tracking_uri: sqlite:///mlflow.db
+  experiment: fraud-detection
+
+artifacts_dir: artifacts
+
+serving:
+  prediction_log: logs/predictions.jsonl
+
+monitoring:
+  psi_warn: 0.1
+  psi_alert: 0.2
+  # Calendar features shift trivially when the monitoring window is short
+  # (a 2-day window has only 2 weekdays), so they'd raise false alarms.
+  exclude_features: [day_of_week]
+  report_dir: reports

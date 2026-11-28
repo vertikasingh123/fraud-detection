@@ -1,0 +1,12 @@
+# Train first:  python -m fraud.train
+#   docker compose up --build
+#   API docs -> http://localhost:8000/docs
+# (MLflow UI runs locally: mlflow ui --backend-store-uri sqlite:///mlflow.db)
+services:
+  api:
+    build: .
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./logs:/app/logs   # prediction logs land on the host for drift checks
+    restart: unless-stopped

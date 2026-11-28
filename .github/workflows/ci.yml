@@ -1,0 +1,59 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install
+        run: pip install -r requirements-dev.txt
+      - name: Lint
+        run: ruff check .
+      - name: Tests
+        run: pytest -q
+
+  train-and-build:
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install
+        run: pip install -r requirements.txt
+      - name: Train on synthetic data (quality gate; real data is not stored in the repo)
+        run: |
+          PYTHONPATH=src python -m fraud.train --no-mlflow --data-source synthetic
+          python - <<'EOF'
+          import json, sys
+          m = json.load(open("artifacts/metrics.json"))
+          pr_auc = m["models"][m["selected_model"]]["test"]["pr_auc"]
+          print(f"test PR-AUC = {pr_auc:.4f}")
+          sys.exit(0 if pr_auc >= 0.6 else "PR-AUC below quality gate (0.6)")
+          EOF
+      - name: Build Docker image
+        run: docker build -t fraud-api:${{ github.sha }} .
+      - name: Smoke test container
+        run: |
+          docker run -d -p 8000:8000 --name api fraud-api:${{ github.sha }}
+          for i in $(seq 1 30); do curl -fs localhost:8000/health && break; sleep 2; done
+          curl -fs -X POST localhost:8000/predict -H 'Content-Type: application/json' \
+               -d @examples/sample_transaction.json
+      - name: Upload metrics & plots
+        uses: actions/upload-artifact@v4
+        with:
+          name: model-report
+          path: |
+            artifacts/metrics.json
+            artifacts/plots/

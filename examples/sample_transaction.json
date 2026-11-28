@@ -1,0 +1,15 @@
+{
+  "transaction_id": "demo-001",
+  "user_id": "U000042",
+  "timestamp": "2025-03-31T03:12:00",
+  "amount": 949.99,
+  "merchant": "merchant_shopping_net_57",
+  "category": "shopping_net",
+  "lat": 40.71,
+  "long": -74.0,
+  "merch_lat": 34.05,
+  "merch_long": -118.24,
+  "city_pop": 250000,
+  "dob": "1988-06-15",
+  "gender": "F"
+}
